@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gesicherte Teamverwaltung Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #121214;
+            --bg-card: #1a1a1e;
+            --text-main: #e4e6eb;
+            --text-muted: #a0a5b1;
+            --accent: #5865f2;
+            --accent-hover: #4752c4;
+            --danger: #ed4245;
+            --success: #3ba55d;
+            --warning: #faa81a;
+            --border: #2f3136;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            padding: 2rem;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* LOGIN SCREEN STYLING */
+        #loginOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+
+        .login-card h2 {
+            margin-bottom: 1.5rem;
+            font-size: 1.6rem;
+        }
+
+        /* DASHBOARD STYLING */
+        .container {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: none;
+        }
+
+        header {
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--bg-card);
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        h1 { font-size: 1.6rem; font-weight: 600; }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard-grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            height: fit-content;
+        }
+
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Formulare & Inputs */
+        .form-group { margin-bottom: 1rem; text-align: left; }
+        .form-group label { display: block; margin-bottom: 0.4rem; font-size: 0.85rem; color: var(--text-muted); }
+        .form-control {
+            width: 100%;
+            padding: 0.7rem;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            color: var(--text-main);
+            font-size: 0.9rem;
+        }
+        .form-control:focus { outline: none; border-color: var(--accent); }
+
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 0.7rem;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+            margin-top: 0.5rem;
+        }
+        .btn:hover { background-color: var(--accent-hover); }
+        .btn-logout { background-color: var(--danger); width: auto; padding: 0.5rem 1rem; margin: 0; }
+        .btn-logout:hover { background-color: #c93b3e; }
+
+        /* Listen & Tabellen */
+        .filter-container { display: flex; gap: 0.3rem; }
+        .filter-btn {
+            background: var(--bg-dark); border: 1px solid var(--border); color: var(--text-muted);
+            padding: 0.4rem 0.8rem; border-radius: 20px; cursor: pointer; font-size: 0.8rem; transition: all 0.2s;
+        }
+        .filter-btn.active, .filter-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 0.85rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-muted); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; }
+        td { font-size: 0.9rem; }
+
+        .social-info { font-size: 0.8rem; color: var(--text-muted); display: flex; flex-direction: column; gap: 0.2rem; }
+        .social-info span { display: flex; align-items: center; gap: 0.3rem; }
+
+        .status-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; padding: 0.2rem 0.5rem; border-radius: 12px; font-weight: 500; }
+        .status-online { background-color: rgba(59, 165, 93, 0.15); color: var(--success); }
+        .status-offline { background-color: rgba(160, 165, 177, 0.15); color: var(--text-muted); }
+        .status-away { background-color: rgba(250, 168, 26, 0.15); color: var(--warning); }
+        .role-badge { background-color: var(--border); padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.8rem; }
+
+        .delete-btn { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 0.85rem; }
+        .delete-btn:hover { text-decoration: underline; }
+        .delete-btn:disabled { color: var(--border); cursor: not-allowed; text-decoration: none; }
+
+        /* Tasks */
+        .task-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+        .task-item { background-color: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; }
+        .task-item.completed { opacity: 0.5; border-color: rgba(59, 165, 93, 0.3); }
+        .task-item.completed .task-text { text-decoration: line-through; }
+        .task-content { display: flex; flex-direction: column; gap: 0.25rem; }
+        .task-text { font-size: 0.9rem; font-weight: 500; }
+        .task-assignee { font-size: 0.75rem; color: var(--accent); background-color: rgba(88, 101, 242, 0.1); padding: 0.1rem 0.3rem; border-radius: 3px; width: fit-content; }
+        .task-actions { display: flex; gap: 0.5rem; }
+        .task-check-btn { background: none; border: none; color: var(--success); cursor: pointer; font-weight: bold; }
+        .task-check-btn:disabled { opacity: 0.2; cursor: not-allowed; }
+
+        .hr-divider { border: 0; height: 1px; background: var(--border); margin: 1.5rem 0; }
+        .badge-user-role { font-size: 0.85rem; background: rgba(88, 101, 242, 0.2); color: var(--accent); padding: 0.3rem 0.6rem; border-radius: 4px; font-weight: 600; margin-right: 1rem;}
+    </style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div id="loginOverlay">
+    <div class="login-card">
+        <h2>🔒 LumaHQ Login</h2>
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="usernameInput">Benutzername</label>
+                <input type="text" id="usernameInput" class="form-control" placeholder="z.B. Admin" required>
+            </div>
+            <div class="form-group">
+                <label for="passwordInput">Passwort</label>
+                <input type="password" id="passwordInput" class="form-control" placeholder="••••••••" required>
+            </div>
+            <div id="loginError" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 1rem; display: none;">Logindaten falsch!</div>
+            <button type="submit" class="btn">Einloggen</button>
+        </form>
+    </div>
+</div>
+
+<!-- HAUPT-DASHBOARD CONTAINER -->
+<div class="container" id="mainDashboard">
+    <header>
+        <h1>🛡️ LumaHQ Dashboard</h1>
+        <div style="display: flex; align-items: center;">
+            <span class="badge-user-role" id="userRoleBadge">Rolle: Gast</span>
+            <button class="btn btn-logout" onclick="logout()">Abmelden</button>
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- SPALTE 1: VERWALTUNG -->
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <!-- Team-Zuwachs Formular -->
+            <div class="card" id="adminPanelCard">
+                <h2>👤 Team-Zuwachs</h2>
+                <form id="teamForm">
+                    <div class="form-group">
+                        <label for="username">Name / Username *</label>
+                        <input type="text" id="username" class="form-control" placeholder="z.B. Tim" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="discord">Discord-Tag (Optional)</label>
+                        <input type="text" id="discord" class="form-control" placeholder="@username">
+                    </div>
+                    <div class="form-group">
+                        <label for="minecraft">Minecraft Name (Optional)</label>
+                        <input type="text" id="minecraft" class="form-control" placeholder="In-Game Name">
+                    </div>
+                    <div class="form-group">
+                        <label for="role">Rolle</label>
+                        <select id="role" class="form-control">
+                            <option value="Admin">Admin</option>
+                            <option value="Entwickler">Entwickler</option>
+                            <option value="Moderator">Moderator</option>
+                            <option value="Mitglied">Mitglied</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="status">Status</label>
+                        <select id="status" class="form-control">
+                            <option value="Online">Online</option>
+                            <option value="Abwesend">Abwesend</option>
+                            <option value="Offline">Offline</option>
+                        </select>
+                    </div>
+                    <button type="submit" id="teamSubmitBtn" class="btn">Hinzufügen</button>
+                </form>
+            </div>
+
+            <!-- NEU: ACCOUNT ERSTELLEN (Wird für Nicht-Admins ausgeblendet) -->
+            <div class="card" id="accountCreationCard">
+                <h2>🔐 Login-Account erstellen</h2>
+                <form id="accountForm">
+                    <div class="form-group">
+                        <label for="newUsername">Neuer Benutzername</label>
+                        <input type="text" id="newUsername" class="form-control" placeholder="z.B. Max" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="newPassword">Passwort</label>
+                        <input type="password" id="newPassword" class="form-control" placeholder="••••••••" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="newAccountRole">Berechtigungs-Rolle</label>
+                        <select id="newAccountRole" class="form-control">
+                            <option value="Team">Team (Nur Lesezugriff)</option>
+                            <option value="Admin">Admin (Voller Zugriff)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn" style="background-color: #faa81a; color: #000;">Account anlegen</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- SPALTE 2: MITGLIEDER-TABELLE -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+                <h2>👥 Teammitglieder (<span id="memberCount">0</span>)</h2>
+                <div class="filter-container">
+                    <button class="filter-btn active" onclick="filterMembers('all')">Alle</button>
+                    <button class="filter-btn" onclick="filterMembers('Online')">Online</button>
+                    <button class="filter-btn" onclick="filterMembers('Abwesend')">Abwesend</button>
+                    <button class="filter-btn" onclick="filterMembers('Offline')">Offline</button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Rollen & Details</th>
+                            <th>Status</th>
+                            <th>Aktion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teamTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SPALTE 3: AUFGABEN-SYSTEM -->
+        <div class="card">
+            <h2>📋 Aufgabenverwaltung</h2>
+            <form id="taskForm" style="margin-bottom: 1rem;">
+                <div class="form-group">
+                    <label for="taskText">Aufgabe / Projekt</label>
+                    <input type="text" id="taskText" class="form-control" placeholder="z.B. System testen" required>
+                </div>
+                <div class="form-group">
+                    <label for="taskAssignee">Zuweisen an</label>
+                    <select id="taskAssignee" class="form-control">
+                        <option value="Niemand">Niemand (Offen)</option>
+                    </select>
+                </div>
+                <button type="submit" id="taskSubmitBtn" class="btn" style="background-color: #3ba55d;">Aufgabe erstellen</button>
+            </form>
+
+            <hr class="hr-divider">
+            <h3>Aktive Aufgaben</h3>
+            <div class="task-list" id="taskListContainer"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Accounts aus LocalStorage laden, oder Standard-Logins falls noch leer
+    let userAccounts = JSON.parse(localStorage.getItem('lumaAccounts')) || {
+        "Admin": { password: "LumaAdmin2026", role: "Admin" },
+        "Team": { password: "LumaTeam2026", role: "Team" }
+    };
+
+    let currentUserRole = sessionStorage.getItem('lumaUserRole') || null;
+
+    // Team-Daten laden
+    let teamMembers = JSON.parse(localStorage.getItem('lumaTeam')) || [
+        { id: 1, name: "Alexander", discord: "@alex_admin", minecraft: "AlexLP", role: "Admin", status: "Online" }
+    ];
+    let tasks = JSON.parse(localStorage.getItem('lumaTasks')) || [
+        { id: 1, text: "System absichern", assignee: "Alexander", completed: false }
+    ];
+    let currentFilter = 'all';
+
+    // Login-Prüfung gegen die dynamische Account-Liste
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const enteredUser = document.getElementById('usernameInput').value.trim();
+        const enteredPass = document.getElementById('passwordInput').value;
+        const errorDiv = document.getElementById('loginError');
+
+        // Prüfen, ob der Account existiert und das Passwort stimmt
+        if (userAccounts[enteredUser] && userAccounts[enteredUser].password === enteredPass) {
+            currentUserRole = userAccounts[enteredUser].role; // Setzt die Rolle ('Admin' oder 'Team')
+            errorDiv.style.display = 'none';
+        } else {
+            errorDiv.style.display = 'block';
+            return;
+        }
+
+        sessionStorage.setItem('lumaUserRole', currentUserRole);
+        document.getElementById('usernameInput').value = '';
+        document.getElementById('passwordInput').value = '';
+        checkAuth();
+    });
+
+    // NEU: Event-Listener um als Admin neue Login-Accounts zu erstellen
+    document.getElementById('accountForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        if (currentUserRole !== 'Admin') return;
+
+        const newUname = document.getElementById('newUsername').value.trim();
+        const newPass = document.getElementById('newPassword').value;
+        const newRole = document.getElementById('newAccountRole').value;
+
+        if (userAccounts[newUname]) {
+            alert("Dieser Benutzername existiert bereits!");
+            return;
+        }
+
+        // Account in die Liste eintragen
+        userAccounts[newUname] = {
+            password: newPass,
+            role: newRole
+        };
+
+        // Im Browser speichern
+        localStorage.setItem('lumaAccounts', JSON.stringify(userAccounts));
+        
+        alert(`Account für "${newUname}" (${newRole}) erfolgreich erstellt!`);
+        
+        // Formular zurücksetzen
+        document.getElementById('newUsername').value = '';
+        document.getElementById('newPassword').value = '';
+    });
+
+    function checkAuth() {
+        if (currentUserRole === 'Admin' || currentUserRole === 'Team') {
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainDashboard').style.display = 'block';
+            document.getElementById('userRoleBadge').innerText = `Rolle: ${currentUserRole}`;
+            
+            adaptPermissions();
+            updateAssigneeDropdown();
+            renderTeamTable();
+            renderTasks();
+        } else {
+            document.getElementById('loginOverlay').style.display = 'flex';
+            document.getElementById('mainDashboard').style.display = 'none';
+        }
+    }
+
+    function adaptPermissions() {
+        const isAdmin = (currentUserRole === 'Admin');
+        
+        document.getElementById('username').disabled = !isAdmin;
+        document.getElementById('discord').disabled = !isAdmin;
+        document.getElementById('minecraft').disabled = !isAdmin;
+        document.getElementById('role').disabled = !isAdmin;
+        document.getElementById('status').disabled = !isAdmin;
+        document.getElementById('teamSubmitBtn').disabled = !isAdmin;
+        document.getElementById('taskText').disabled = !isAdmin;
+        document.getElementById('taskAssignee').disabled = !isAdmin;
+        document.getElementById('taskSubmitBtn').disabled = !isAdmin;
+        
+        // Account-Erstellungs-Karte komplett verstecken, wenn man kein Admin ist
+        if(!isAdmin) {
+            document.getElementById('adminPanelCard').style.opacity = "0.6";
+            document.getElementById('taskForm').style.opacity = "0.6";
+            document.getElementById('accountCreationCard').style.display = "none";
+        } else {
+            document.getElementById('adminPanelCard').style.opacity = "1";
+            document.getElementById('taskForm').style.opacity = "1";
+            document.getElementById('accountCreationCard').style.display = "block";
+        }
+    }
+
+    function logout() {
+        sessionStorage.removeItem('lumaUserRole');
+        currentUserRole = null;
+        checkAuth();
+    }
+
+    // --- DASHBOARD CORE ENGINE ---
+    const teamTableBody = document.getElementById('teamTableBody');
+    const taskListContainer = document.getElementById('taskListContainer');
+    const taskAssigneeSelect = document.getElementById('taskAssignee');
+
+    function saveData() {
+        localStorage.setItem('lumaTeam', JSON.stringify(teamMembers));
+        localStorage.setItem('lumaTasks', JSON.stringify(tasks));
+    }
+
+    function updateAssigneeDropdown() {
+        const currentSelection = taskAssigneeSelect.value;
+        taskAssigneeSelect.innerHTML = '<option value="Niemand">Niemand (Offen)</option>';
+        teamMembers.forEach(member => {
+            const opt = document.createElement('option');
+            opt.value = member.name; opt.innerText = member.name;
+            taskAssigneeSelect.appendChild(opt);
+        });
+        taskAssigneeSelect.value = currentSelection;
+    }
+
+    function renderTeamTable() {
+        teamTableBody.innerHTML = '';
+        let filteredList = teamMembers.filter(m => currentFilter === 'all' || m.status === currentFilter);
+        document.getElementById('memberCount').innerText = filteredList.length;
+
+        filteredList.forEach(member => {
+            let statusClass = member.status === 'Online' ? 'status-online' : (member.status === 'Abwesend' ? 'status-away' : 'status-offline');
+            let detailsHtml = (member.discord ? `<span>📱 ${escapeHtml(member.discord)}</span>` : '') + (member.minecraft ? `<span>🎮 MC: ${escapeHtml(member.minecraft)}</span>` : '');
+            
+            const isDisableStr = currentUserRole !== 'Admin' ? 'disabled' : '';
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong style="color: #fff;">${escapeHtml(member.name)}</strong></td>
+                <td><span class="role-badge">${member.role}</span><div class="social-info">${detailsHtml || '<i>Keine Infos</i>'}</div></td>
+                <td><span class="status-badge ${statusClass}">● ${member.status}</span></td>
+                <td><button class="delete-btn" ${isDisableStr} onclick="deleteMember(${member.id}, '${member.name}')">Entfernen</button></td>
+            `;
+            teamTableBody.appendChild(row);
+        });
+    }
+
+    function renderTasks() {
+        taskListContainer.innerHTML = '';
+        if (tasks.length === 0) {
+            taskListContainer.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 1rem; font-size: 0.9rem;">Keine aktiven Aufgaben! 🎉</div>`;
+            return;
+        }
+
+        tasks.forEach(task => {
+            const isDisableStr = currentUserRole !== 'Admin' ? 'disabled' : '';
+            const taskDiv = document.createElement('div');
+            taskDiv.className = `task-item ${task.completed ? 'completed' : ''}`;
+            taskDiv.innerHTML = `
+                <div class="task-content">
+                    <span class="task-text">${escapeHtml(task.text)}</span>
+                    <span class="task-assignee">👤 ${escapeHtml(task.assignee)}</span>
+                </div>
+                <div class="task-actions">
+                    <button class="task-check-btn" ${isDisableStr} onclick="toggleTask(${task.id})">${task.completed ? '↩️' : '✅'}</button>
+                    <button class="delete-btn" ${isDisableStr} onclick="deleteTask(${task.id})">❌</button>
+                </div>
+            `;
+            taskListContainer.appendChild(taskDiv);
+        });
+    }
+
+    document.getElementById('teamForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        if(currentUserRole !== 'Admin') return;
+        
+        teamMembers.push({
+            id: Date.now(),
+            name: document.getElementById('username').value.trim(),
+            discord: document.getElementById('discord').value.trim(),
+            minecraft: document.getElementById('minecraft').value.trim(),
+            role: document.getElementById('role').value,
+            status: document.getElementById('status').value
+        });
+        document.getElementById('username').value = '';
+        document.getElementById('discord').value = '';
+        document.getElementById('minecraft').value = '';
+        saveData(); updateAssigneeDropdown(); renderTeamTable();
+    });
+
+    document.getElementById('taskForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        if(currentUserRole !== 'Admin') return;
+
+        tasks.push({
+            id: Date.now(),
+            text: document.getElementById('taskText').value.trim(),
+            assignee: document.getElementById('taskAssignee').value,
+            completed: false
+        });
+        document.getElementById('taskText').value = '';
+        saveData(); renderTasks();
+    });
+
+    function deleteMember(id, name) {
+        if(currentUserRole !== 'Admin') return;
+        teamMembers = teamMembers.filter(m => m.id !== id);
+        tasks.forEach(t => { if (t.assignee === name) t.assignee = "Niemand"; });
+        saveData(); updateAssigneeDropdown(); renderTeamTable(); renderTasks();
+    }
+
+    function toggleTask(id) {
+        if(currentUserRole !== 'Admin') return;
+        tasks = tasks.map(t => { if (t.id === id) t.completed = !t.completed; return t; });
+        saveData(); renderTasks();
+    }
+
+    function deleteTask(id) {
+        if(currentUserRole !== 'Admin') return;
+        tasks = tasks.filter(t => t.id !== id);
+        saveData(); renderTasks();
+    }
+
+    function filterMembers(status) {
+        currentFilter = status;
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.classList.remove('active');
+            if(btn.innerText.includes(status) || (status === 'all' && btn.innerText === 'Alle')) btn.classList.add('active');
+        });
+        renderTeamTable();
+    }
+
+    function escapeHtml(text) {
+        let div = document.createElement('div'); div.innerText = text; return div.innerHTML;
+    }
+
+    // Initialer App-Start
+    checkAuth();
+</script>
+
+</body>
+</html>
